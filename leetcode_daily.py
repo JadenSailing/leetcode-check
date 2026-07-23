@@ -34,7 +34,7 @@ import requests
 # ---------------------------------------------------------------------------
 BASE = "https://leetcode.cn"
 GRAPHQL = BASE + "/graphql/"
-SCHEDULE_TIMES = ["00:10", "23:50"]  # 每天 0 点 10 分 和 23 点 50 分
+SCHEDULE_TIMES = ["16:00", "21:50"]  # 每天 0 点 10 分 和 23 点 50 分
 
 CONFIG_PATH = "config.json"
 LOG_PATH = "leetcode_daily.log"
@@ -424,7 +424,24 @@ def watch_mode(config):
         log.warning("写入 PID 文件失败：%s", e)
     log.info("进入守护模式（PID=%s），每日触发时间：%s",
              os.getpid(), ", ".join(SCHEDULE_TIMES))
+
+    # 启动时立即执行一次检查；失败不阻断后续守护
+    log.info("启动时立即执行一次检查...")
+    try:
+        run_once(config)
+    except Exception as e:
+        log.exception("启动检查失败：%s", e)
+
     last_triggered = {}  # {date_str: set(times)}，防止同一时刻重复触发
+    # 标记今天已过的调度时刻为“已触发”，避免与刚执行的启动检查重复
+    now = datetime.datetime.now()
+    today_set = last_triggered.setdefault(now.strftime("%Y-%m-%d"), set())
+    for t in SCHEDULE_TIMES:
+        hh, mm = [int(x) for x in t.split(":")]
+        tgt = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if now >= tgt:
+            today_set.add(t)
+
     while True:
         now = datetime.datetime.now()
         date_str = now.strftime("%Y-%m-%d")
