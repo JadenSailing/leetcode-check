@@ -1,4 +1,4 @@
 @echo off
-REM LeetCode daily auto-checkin - launch hidden in background (no window)
-cd /d c:\Jaden\svn\leetcode-check
-start "" wscript.exe run_hidden.vbs
+REM LeetCode daily auto-checkin - launch pythonw in background (no console window)
+cd /d D:\Jaden\Git\leetcode-check
+start "" C:\Python313\pythonw.exe leetcode_daily.py --watch

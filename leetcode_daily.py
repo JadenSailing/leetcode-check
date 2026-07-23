@@ -35,6 +35,7 @@ import requests
 BASE = "https://leetcode.cn"
 GRAPHQL = BASE + "/graphql/"
 SCHEDULE_TIMES = ["16:00", "21:50"]  # 每天 0 点 10 分 和 23 点 50 分
+HEARTBEAT_SECONDS = 300  # 守护空闲时每 5 分钟打一次心跳日志
 
 CONFIG_PATH = "config.json"
 LOG_PATH = "leetcode_daily.log"
@@ -465,7 +466,7 @@ def watch_mode(config):
         if fired:
             continue
 
-        # 计算下一个触发时刻并休眠
+        # 计算下一个触发时刻
         next_run = None
         for t in SCHEDULE_TIMES:
             hh, mm = [int(x) for x in t.split(":")]
@@ -474,9 +475,15 @@ def watch_mode(config):
                 tgt = tgt + datetime.timedelta(days=1)
             if next_run is None or tgt < next_run:
                 next_run = tgt
-        sleep_s = (next_run - now).total_seconds()
-        log.info("距下次触发 %s 还有 %.0f 秒", next_run.strftime("%Y-%m-%d %H:%M"), sleep_s)
-        time.sleep(max(1, sleep_s))
+        # 分段休眠，每 HEARTBEAT_SECONDS 秒打一次心跳：距下次触发还有多少秒
+        while True:
+            now = datetime.datetime.now()
+            remaining = (next_run - now).total_seconds()
+            if remaining <= 0:
+                break
+            log.info("距下次触发 %s 还有 %.0f 秒",
+                     next_run.strftime("%Y-%m-%d %H:%M"), remaining)
+            time.sleep(min(HEARTBEAT_SECONDS, remaining))
 
 
 def main():
